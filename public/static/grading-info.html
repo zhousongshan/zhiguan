@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>资管系统 - 分级情况板块</title>
+    <style>
+      /* 全局样式重置 */
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: 'Microsoft Yahei', 'Source Han Sans', Arial, sans-serif;
+      }
+
+      body {
+        background-color: #fff;
+        color: #1d2129;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      /* 页面容器 */
+      .page-container {
+        width: 1920px;
+        margin: 0 auto;
+      }
+
+      /* 卡片容器样式 */
+      .card {
+        width: 1600px;
+        background-color: #ffffff;
+        padding: 16px 0;
+        margin-bottom: 20px;
+      }
+
+      /* 标题样式 */
+      .title-level2 {
+        font-size: 14px;
+        font-weight: bold;
+        color: #1d2129;
+        margin-bottom: 12px;
+      }
+
+      .title-level3 {
+        font-size: 14px;
+        font-weight: bold;
+        color: #1d2129;
+        margin-bottom: 12px;
+      }
+
+      /* 企业基础情况 - 键值对布局 */
+      .key-value-grid {
+        display: grid;
+        grid-template-columns: 120px 1fr;
+        gap: 8px;
+      }
+
+      .key-label {
+        color: #4e5969;
+        line-height: 32px;
+      }
+
+      .value-text {
+        color: #1d2129;
+        line-height: 32px;
+      }
+
+      /* 新增：财务指标总分展示样式 */
+      .total-score-card {
+        width: 100%;
+        background-color: #f7f8fa;
+        border-radius: 4px;
+        padding: 12px;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .total-score-info {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .total-score-name {
+        color: #4e5969;
+        line-height: 20px;
+        margin-bottom: 4px;
+      }
+
+      .total-score-value {
+        font-weight: bold;
+        color: #1d2129;
+        line-height: 24px;
+      }
+
+      .total-progress-bar-container {
+        width: calc(100% - 200px);
+        height: 8px;
+        background-color: #f2f3f5;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+
+      .total-progress-bar-fill {
+        height: 100%;
+        border-radius: 4px;
+        background-color: #165dff;
+        width: 77.8%;
+      }
+
+      /* 折叠面板样式 */
+      .collapse-panel {
+        width: 1600px;
+        border: 1px solid #e5e6eb;
+        border-radius: 4px;
+        margin-bottom: 16px;
+      }
+
+      .collapse-header {
+        height: 40px;
+        line-height: 40px;
+        padding: 0 16px;
+        font-weight: bold;
+        color: #1d2129;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .collapse-header:hover {
+        background-color: #f7f8fa;
+      }
+
+      .collapse-icon {
+        font-size: 12px;
+        color: #4e5969;
+      }
+
+      .collapse-content {
+        padding: 0 16px 16px 16px;
+      }
+
+      /* 表格样式 */
+      .detail-table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      .detail-table th,
+      .detail-table td {
+        border: 1px solid #e5e6eb;
+        padding: 8px;
+        text-align: left;
+        line-height: 32px;
+      }
+
+      .detail-table th {
+        background-color: #f7f8fa;
+        color: #4e5969;
+        font-weight: bold;
+      }
+
+      .detail-table td {
+        color: #1d2129;
+      }
+
+      /* 附加分标签样式 */
+      .tag-positive {
+        display: inline-block;
+        padding: 8px 12px;
+        background-color: #e8ffea;
+        color: #00b42a;
+        font-weight: bold;
+        border-radius: 4px;
+        margin-bottom: 8px;
+      }
+
+      /* 计算卡片样式 */
+      .calc-card {
+        width: 1600px;
+        background-color: #f7f8fa;
+        border-radius: 4px;
+        padding: 12px;
+        margin-bottom: 16px;
+      }
+
+      .calc-text {
+        color: #1d2129;
+        line-height: 24px;
+        margin-bottom: 8px;
+      }
+
+      .param-text {
+        color: #4e5969;
+        line-height: 24px;
+        margin-bottom: 8px;
+      }
+
+      .result-text {
+        color: #165dff;
+        font-weight: bold;
+        line-height: 24px;
+      }
+
+      /* 评价等级标签 */
+      .tag-grade-prev {
+        display: inline-block;
+        padding: 4px 8px;
+        background-color: #fff7e8;
+        color: #ff7d00;
+        font-size: 12px;
+        font-weight: bold;
+        border-radius: 2px;
+        margin-bottom: 8px;
+      }
+
+      .tag-grade-curr {
+        display: inline-block;
+        padding: 4px 8px;
+        background-color: #e8ffea;
+        color: #00b42a;
+        font-size: 12px;
+        font-weight: bold;
+        border-radius: 2px;
+        margin-bottom: 8px;
+      }
+
+      /* 列表样式 */
+      .advice-list {
+        margin-left: 20px;
+        margin-bottom: 8px;
+        color: #1d2129;
+        line-height: 24px;
+      }
+
+      /* 响应式适配 */
+      @media (max-width: 1920px) {
+        .page-container {
+          width: 100%;
+        }
+
+        .card,
+        .collapse-panel,
+        .calc-card,
+        .total-score-card {
+          width: 100%;
+        }
+
+        .total-progress-bar-container {
+          width: calc(100% - 150px);
+        }
+      }
+    </style>
+    <style></style>
+  </head>
+  <body>
+    <div class="page-container">
+      <!-- 一、企业基础情况 -->
+      <div class="card" style="padding-top: 0">
+        <div class="title-level2">一、企业基础情况</div>
+        <div class="key-value-grid">
+          <div class="key-label">企业所属</div>
+          <div class="value-text">科学城（广州）投资集团有限公司</div>
+          <div class="key-label">企业性质</div>
+          <div class="value-text">二级参股公司</div>
+        </div>
+      </div>
+
+      <!-- 二、本期评价详情 -->
+      <div class="card">
+        <div class="title-level2">二、本期评价详情</div>
+
+        <!-- 2.2 财务指标得分（原2.2明细，修改标题+新增总分展示） -->
+        <div class="title-level3">财务指标得分</div>
+
+        <!-- 新增：财务指标合计分展示行 -->
+        <div class="total-score-card">
+          <div class="total-score-info">
+            <div class="total-score-name">财务指标合计分</div>
+            <div class="total-score-value">70/90分</div>
+          </div>
+          <div class="total-progress-bar-container">
+            <div class="total-progress-bar-fill"></div>
+          </div>
+        </div>
+
+        <!-- 基础指标分折叠面板 -->
+        <div class="collapse-panel">
+          <div class="collapse-header" onclick="toggleCollapse('panel1')">
+            基础指标分（30/30分）
+            <span class="collapse-icon" id="icon1">▼</span>
+          </div>
+          <div class="collapse-content" id="panel1">
+            <table class="detail-table">
+              <thead>
+                <tr>
+                  <th>指标名称</th>
+                  <th>计算公式</th>
+                  <th>本期指标值</th>
+                  <th>判定标准</th>
+                  <th>单项满分</th>
+                  <th>单项得分</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>资产负债率</td>
+                  <td>负债总额/资产总额</td>
+                  <td>68%</td>
+                  <td>5分：60%＜资产负债率≤75%；0分：资产负债率＞75%</td>
+                  <td>3</td>
+                  <td>3</td>
+                </tr>
+                <tr>
+                  <td>毛利率</td>
+                  <td>毛利/营业收入</td>
+                  <td>35%</td>
+                  <td>10分：毛利率≥30%；5分：5%＜毛利率＜30%；0分：毛利率≤5%</td>
+                  <td>5</td>
+                  <td>5</td>
+                </tr>
+                <tr>
+                  <td>净利率</td>
+                  <td>净利润/营业收入</td>
+                  <td>12%</td>
+                  <td>10分：净利率≥10%；5分：1%＜净利率＜10%；0分：净利率≤1%</td>
+                  <td>5</td>
+                  <td>5</td>
+                </tr>
+                <tr>
+                  <td>现金比率</td>
+                  <td>货币资金/流动负债</td>
+                  <td>25%</td>
+                  <td>10分：现金比率≥20%；5分：5%＜现金比率＜20%；0分：现金比率≤5%</td>
+                  <td>4</td>
+                  <td>4</td>
+                </tr>
+                <tr>
+                  <td>流动比率</td>
+                  <td>流动资产/流动负债</td>
+                  <td>160%</td>
+                  <td>10分：流动比率≥150%；5分：80%＜流动比率＜150%；0分：流动比率≤80%</td>
+                  <td>4</td>
+                  <td>4</td>
+                </tr>
+                <tr>
+                  <td>总资产周转率</td>
+                  <td>营业收入/资产总额</td>
+                  <td>85%</td>
+                  <td>10分：总资产周转率≥80%；5分：40%＜总资产周转率＜80%；0分：总资产周转率≤40%</td>
+                  <td>4</td>
+                  <td>4</td>
+                </tr>
+                <tr>
+                  <td>管理费用占收入比重</td>
+                  <td>当期管理费用累计额/当期营业收入累计额</td>
+                  <td>7%</td>
+                  <td>10分：占比≤9%；7分：10%-15%；3分：16%-20%；0分：＞20%</td>
+                  <td>5</td>
+                  <td>5</td>
+                </tr>
+                <tr>
+                  <td colspan="4" style="text-align: center; font-weight: bold">分项合计</td>
+                  <td>30</td>
+                  <td>30</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 经营阶段指标分折叠面板 -->
+        <div class="collapse-panel">
+          <div class="collapse-header" onclick="toggleCollapse('panel2')">
+            经营阶段指标分（20/20分）
+            <span class="collapse-icon" id="icon2">▼</span>
+          </div>
+          <div class="collapse-content" id="panel2">
+            <table class="detail-table">
+              <thead>
+                <tr>
+                  <th>指标名称</th>
+                  <th>计算公式</th>
+                  <th>本期指标值</th>
+                  <th>判定标准</th>
+                  <th>单项满分</th>
+                  <th>单项得分</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>营收同比增长率</td>
+                  <td>(本季度营收-去年同期季度营收)/去年同期季度营收</td>
+                  <td>22%</td>
+                  <td>10分：增长率≥20%；8分：≥10%；6分：≥5%；4分：≥2%；2分：＞0；0分：≤0</td>
+                  <td>8</td>
+                  <td>8</td>
+                </tr>
+                <tr>
+                  <td>净利润同比增长率</td>
+                  <td>(本季度净利润-去年同期季度净利润)/去年同期季度净利润</td>
+                  <td>11%</td>
+                  <td>10分：增长率≥10%；8分：≥8%；6分：≥6%；4分：≥4%；2分：＞0；0分：≤0</td>
+                  <td>7</td>
+                  <td>7</td>
+                </tr>
+                <tr>
+                  <td>管理费用占收入比重同比变动比例</td>
+                  <td>(本期管理费用占比-上期同期占比)/上期同期占比</td>
+                  <td>-12%（占比下降12%）</td>
+                  <td>10分：占比减少≥10%；5分：减少≥0%；0分：减少＜0%</td>
+                  <td>5</td>
+                  <td>5</td>
+                </tr>
+                <tr>
+                  <td colspan="4" style="text-align: center; font-weight: bold">分项合计</td>
+                  <td>20</td>
+                  <td>20</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 现金流指标分折叠面板 -->
+        <div class="collapse-panel">
+          <div class="collapse-header" onclick="toggleCollapse('panel3')">
+            现金流指标分（20/20分）
+            <span class="collapse-icon" id="icon3">▼</span>
+          </div>
+          <div class="collapse-content" id="panel3">
+            <table class="detail-table">
+              <thead>
+                <tr>
+                  <th>指标名称</th>
+                  <th>计算公式</th>
+                  <th>本期指标值</th>
+                  <th>判定标准</th>
+                  <th>单项满分</th>
+                  <th>单项得分</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>运营现金月消耗及未来保障情况</td>
+                  <td>1. 运营现金月消耗=【-(当期净利润+折旧+摊销+资产减值损失+计提利息-公允价值变动收益+其他非现金费用-应收账款当期增量+应付账款当期增量)/周期月数】<br />2. 未来保障情况=当期货币资金/运营现金月消耗</td>
+                  <td>运营现金月消耗为正数，现金流持续增加</td>
+                  <td>10分：运营现金月消耗为正数，无经营现金流风险；逐级递减，0分：保障月数＜3</td>
+                  <td>10</td>
+                  <td>10</td>
+                </tr>
+                <tr>
+                  <td>现金流自给率</td>
+                  <td>(营业利润-公允价值变动+资产减值损失+税金及附加)/(营业成本-资产减值损失-税金及附加+营业外支出)</td>
+                  <td>3.2</td>
+                  <td>10分：≥3.0（安全范围）；逐级递减，0分：＜0.5</td>
+                  <td>10</td>
+                  <td>10</td>
+                </tr>
+                <tr>
+                  <td colspan="4" style="text-align: center; font-weight: bold">分项合计</td>
+                  <td>20</td>
+                  <td>20</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 预算指标分折叠面板（保留但标注不参与评价） -->
+        <div class="collapse-panel">
+          <div class="collapse-header" onclick="toggleCollapse('panel4')">
+            预算指标分（不参与参股企业评价）
+            <span class="collapse-icon" id="icon4">▼</span>
+          </div>
+          <div class="collapse-content" id="panel4">
+            <table class="detail-table">
+              <thead>
+                <tr>
+                  <th>指标名称</th>
+                  <th>计算公式</th>
+                  <th>本期指标值</th>
+                  <th>判定标准</th>
+                  <th>单项满分</th>
+                  <th>单项得分</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>营收达成率（子企业）</td>
+                  <td>本季度实际营业收入/本季度目标营业收入</td>
+                  <td>15%</td>
+                  <td>10分：完成度≥100%；逐级递减，0分：＜20%</td>
+                  <td>10</td>
+                  <td>0</td>
+                </tr>
+                <tr>
+                  <td>净利润达成率（子企业）</td>
+                  <td>本季度实际净利润/本季度目标净利润</td>
+                  <td>12%</td>
+                  <td>10分：完成度≥100%；逐级递减，0分：＜20%</td>
+                  <td>10</td>
+                  <td>0</td>
+                </tr>
+                <tr>
+                  <td colspan="4" style="text-align: center; font-weight: bold">分项合计</td>
+                  <td>20</td>
+                  <td>0</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 2.3 附加分说明 -->
+        <div class="title-level3">附加分说明</div>
+        <div class="tag-positive">+5分（满分5分）</div>
+        <p style="line-height: 24px; margin-bottom: 16px; color: #1d2129">
+          企业业务长期保持稳定增长，营收和利润波动较小，市场占有率稳定，具备自体造血能力；经营合规性良好，无重大诉讼、仲裁事项，无涉稳重大风险及负面舆情，公司治理结构完善，符合正向附加分加分标准。
+        </p>
+
+        <!-- 2.4 评价总分计算（修正α值和计算逻辑） -->
+        <div class="title-level3">评价总分计算</div>
+        <div class="calc-card">
+          <p class="calc-text">评分公式：<strong>T=10/α × β ± γ</strong></p>
+          <p class="param-text">α：项目评价表中的指标总数（本次参与评分的财务指标共12项，参股企业不参与预算指标评价）</p>
+          <p class="param-text">β：项目评分（所有财务指标实际得分总和，本次合计70分）</p>
+          <p class="param-text">γ：附加分（本次正向加分5分）</p>
+          <p class="param-text">T：项目评价总分</p>
+          <p class="calc-text">计算过程：<strong>T = (10/12) × 70 + 5 ≈ 58.33 + 5 = 63.33分</strong></p>
+          <p class="result-text">最终本期评价总分：63.33分</p>
+        </div>
+      </div>
+
+      <!-- 三、评价分级全周期跟踪 -->
+      <div class="card" style="padding-bottom: 0; margin-bottom: 0">
+        <div class="title-level2">三、评价分级全周期跟踪</div>
+
+        <!-- 3.1 上期评价跟踪 -->
+        <div class="title-level3">3.1 上期评价跟踪</div>
+        <div class="tag-grade-prev">发展级</div>
+        <p style="margin-bottom: 8px; color: #1d2129">上期评价总分：48分</p>
+
+        <p style="font-weight: bold; margin-bottom: 4px; color: #1d2129">上期评价管理建议：</p>
+        <ul class="advice-list">
+          <li>持续优化资产负债结构，严控资产负债率波动，压降负债规模，提升资产周转效率</li>
+          <li>加快核心业务拓展，细化营收与利润目标拆解，提升同比增长幅度，强化市场竞争力</li>
+          <li>建立预算全流程跟踪机制，强化季度目标管控，提升预算达成率</li>
+          <li>加强现金流精细化管理，优化资金配置，保障经营性现金流稳定，筑牢风险防线</li>
+        </ul>
+
+        <p style="font-weight: bold; margin-bottom: 4px; color: #1d2129">上期建议落实情况：</p>
+        <ul class="advice-list">
+          <li>已完成资产负债结构优化，资产负债率维持在行业合理区间，负债规模较上年同期大幅下降，总资产周转率稳步提升，完成既定优化目标</li>
+          <li>已完成核心业务布局拓展，主营业务实现持续稳定增长，营收、净利润同比增速均达标，市场竞争力稳步提升</li>
+          <li>已搭建预算动态跟踪与复盘机制，但本季度受市场环境变化、项目交付周期延后影响，营收及利润目标未达成，预算管理目标未完成</li>
+          <li>已完成现金流全流程监控体系搭建，货币资金储备充裕，现金流自给率处于安全区间，经营现金流风险整体可控，完成现金流管理目标</li>
+        </ul>
+
+        <!-- 3.2 本期评价结果 -->
+        <div class="title-level3">3.2 本期评价结果</div>
+        <div class="tag-grade-curr">发展级</div>
+        <p style="margin-bottom: 8px; color: #1d2129">本期评价总分：63.33分</p>
+
+        <p style="font-weight: bold; margin-bottom: 4px; color: #1d2129">本期评价管理建议：</p>
+        <ul class="advice-list">
+          <li>针对本季度预算目标未完成情况，细化下季度业务目标拆解，明确责任主体与落地时间节点，制定专项追赶方案，全力推进年度预算进度达成</li>
+          <li>持续深化主营业务协同，推动与集团核心业务线的供应链联动，本月内完成2场业务对接，输出协同落地清单，拓展业务增量</li>
+          <li>加强资产总额动态管理，优化资产配置效率，扭转资产总额较年初下降的趋势，进一步提升总资产周转效率</li>
+          <li>持续强化现金流精细化管理，在保障资金安全的前提下优化货币资金配置效率，提升资金收益，持续巩固企业自体造血能力</li>
+          <li>完善内部治理与风险管控机制，常态化开展经营风险排查，严控经营合规风险，确保企业持续稳健运营</li>
+        </ul>
+      </div>
+    </div>
+
+    <script>
+      // 折叠面板交互逻辑
+      function toggleCollapse(panelId) {
+        const panel = document.getElementById(panelId);
+        const icon = document.getElementById(`icon${panelId.slice(-1)}`);
+
+        if (panel.style.display === 'none') {
+          panel.style.display = 'block';
+          icon.textContent = '▼';
+        } else {
+          panel.style.display = 'none';
+          icon.textContent = '▶';
+        }
+      }
+
+      // 页面加载时默认展开所有折叠面板
+      window.onload = function () {
+        document.getElementById('panel1').style.display = 'block';
+        document.getElementById('panel2').style.display = 'block';
+        document.getElementById('panel3').style.display = 'block';
+        document.getElementById('panel4').style.display = 'block';
+      };
+    </script>
+  </body>
+</html>

@@ -1,0 +1,50 @@
+node_modules
+.pnpm-store
+.DS_Store
+dist
+.cache
+.turbo
+vite.config.ts.timestamp-*
+/temp
+
+tests/server/static
+tests/server/static/upload
+
+.local
+# All env files - DO NOT commit environment configurations
+.env
+.env.*
+.env.local
+.env.*.local
+.eslintcache
+
+# Log files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor directories and files
+.idea
+# .vscode
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+package-lock.json
+pnpm-lock.yaml
+
+.history
+
+*.7z
+*.rar
+*.zip
+
+private/**
+
+# 本地/私密文档，不提交
+docs/private/
+docs/project.md
+.cursor/skills/project-md/

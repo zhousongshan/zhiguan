@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OCR 财务报表分析</title>
+  <link rel="stylesheet" href="/static/financial-pages-common.css">
+</head>
+<body>
+<div class="container">
+  <div class="page-tabs">
+    <a class="page-tab" href="/static/index.html">📊 Excel 分析</a>
+    <a class="page-tab active" href="/static/ocr.html">🔍 OCR 分析</a>
+    <a class="page-tab" href="/static/scoring.html">📋 评分评级</a>
+  </div>
+  <h1>🔍 OCR 财务报表分析</h1>
+  <div class="upload-area" id="dropZone"><div class="icon">📄</div><p>点击或拖拽上传 PDF / 图片文件（.pdf / .jpg / .jpeg / .png）</p><input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png" multiple hidden></div>
+  <div class="file-info" id="fileInfo">📄 <span id="fileName"></span></div>
+  <button class="btn" id="submitBtn" disabled>开始 OCR 分析</button>
+  <div class="loading" id="loading">
+    <div class="progress-wrap">
+      <div class="progress-header">
+        <div class="spinner"></div>
+        <span id="progressText">准备中...</span>
+        <span class="pct" id="progressPct">0%</span>
+        <span class="pct" id="totalElapsed" style="color:#667085;font-weight:400;margin-left:8px">0s</span>
+      </div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressBar"></div></div>
+      <div class="progress-steps" id="progressSteps">
+        <div class="progress-step" data-key="upload"><span class="dot"></span><span class="label">上传文件</span><span class="elapsed"></span></div>
+        <div class="progress-step" data-key="ocr"><span class="dot"></span><span class="label">OCR 识别</span><span class="elapsed"></span></div>
+        <div class="progress-step" data-key="metadata"><span class="dot"></span><span class="label">元数据提取</span><span class="elapsed"></span></div>
+        <div class="progress-step" data-key="convert"><span class="dot"></span><span class="label">格式转换</span><span class="elapsed"></span></div>
+        <div class="progress-step" data-key="map"><span class="dot"></span><span class="label">智能字段映射（LLM）</span><span class="elapsed"></span></div>
+        <div class="progress-step" data-key="output"><span class="dot"></span><span class="label">输出结果</span><span class="elapsed"></span></div>
+      </div>
+      <div class="progress-msg" id="progressDetail"></div>
+    </div>
+  </div>
+  <div class="error" id="error"></div>
+  <div class="result" id="result"></div>
+</div>
+<div class="raw-modal" id="rawViewModal" aria-hidden="true">
+  <div class="raw-modal-panel">
+    <div class="raw-modal-header">
+      <div>
+        <div class="raw-modal-title" id="rawViewModalTitle">原表命中视图</div>
+        <div class="raw-modal-subtitle" id="rawViewModalSubtitle"></div>
+      </div>
+      <div class="raw-modal-actions">
+        <button class="raw-modal-btn" id="rawViewModalMinimize" type="button">缩小</button>
+        <button class="raw-modal-btn raw-modal-close" id="rawViewModalClose" type="button">×</button>
+      </div>
+    </div>
+    <div class="raw-modal-body" id="rawViewModalBody"></div>
+  </div>
+</div>
+<script src="/static/field_labels.js"></script>
+<script>
+const dropZone=document.getElementById('dropZone'),fileInput=document.getElementById('fileInput'),fileInfo=document.getElementById('fileInfo'),fileName=document.getElementById('fileName'),submitBtn=document.getElementById('submitBtn'),loading=document.getElementById('loading'),errorDiv=document.getElementById('error'),resultDiv=document.getElementById('result');
+const rawViewModal=document.getElementById('rawViewModal');
+const rawViewModalTitle=document.getElementById('rawViewModalTitle');
+const rawViewModalSubtitle=document.getElementById('rawViewModalSubtitle');
+const rawViewModalBody=document.getElementById('rawViewModalBody');
+let selectedFiles=null;
+let allResultData=[];
+dropZone.addEventListener('click',()=>fileInput.click());
+dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('dragover')});
+dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('dragover');handleFiles(e.dataTransfer.files)});
+fileInput.addEventListener('change',()=>handleFiles(fileInput.files));
+function handleFiles(f){if(!f.length)return;selectedFiles=f;fileName.textContent=Array.from(f).map(x=>x.name).join(', ');fileInfo.classList.add('show');submitBtn.disabled=false}
+
+function fmtNum(v){
+  if(v==null||v===''||v===undefined)return{text:'-',cls:'zero'};
+  const n=typeof v==='string'?parseFloat(v):v;
+  if(isNaN(n))return{text:String(v),cls:''};
+  if(n===0)return{text:'0',cls:'zero'};
+  return{text:String(n),cls:n<0?'neg':''};
+}
+
+function escapeHtml(value){
+  return String(value)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;');
+}
+
+function buildPeriodKey(data){
+  return [data?.company_name||'',data?.year||'',data?.month||'',data?.report_scope||''].join('::');
+}
+
+function normalizeResultArray(data){
+  return Array.isArray(data)?data:(data?[data]:[]);
+}
+
+async function fetchResultsWithDebug(taskId){
+  const [resultRes,debugRes]=await Promise.all([
+    fetch('/financial-statements/result/'+taskId),
+    fetch('/financial-statements/result-debug/'+taskId).catch(()=>null),
+  ]);
+  const resultJson=await resultRes.json();
+  if(resultJson.code!==200)throw new Error(resultJson.msg||'获取结果失败');
+  const baseArr=normalizeResultArray(resultJson.data);
+  if(!debugRes)return baseArr;
+  const debugJson=await debugRes.json().catch(()=>null);
+  if(!debugJson||debugJson.code!==200)return baseArr;
+  return mergeDebugResults(baseArr,normalizeResultArray(debugJson.data));
+}
+
+function mergeDebugResults(baseArr,debugArr){
+  const debugBuckets=new Map();
+  debugArr.forEach(item=>{
+    const key=buildPeriodKey(item);
+    if(!debugBuckets.has(key))debugBuckets.set(key,[]);
+    debugBuckets.get(key).push(item);
+  });
+  return baseArr.map(item=>{
+    const bucket=debugBuckets.get(buildPeriodKey(item))||[];
+    const debugItem=bucket.length?bucket.shift():null;
+    if(!debugItem||!debugItem.render_debug)return item;
+    return {...item,render_debug:debugItem.render_debug};
+  });
+}
+
+function buildHitCellMap(hits){
+  const map=new Map();
+  (hits||[]).forEach(hit=>{
+    const key=[hit.row_idx,hit.col_idx].join(':');
+    if(!map.has(key))map.set(key,[]);
+    map.get(key).push(hit);
+  });
+  return map;
+}
+
+function buildRawSheetTable(debugSection){
+  if(!debugSection||!Array.isArray(debugSection.rows)||!debugSection.rows.length){
+    return '<div class="raw-empty">当前报表没有可展示的原表命中数据。</div>';
+  }
+  const rows=debugSection.rows;
+  const maxCols=rows.reduce((max,row)=>Math.max(max,Array.isArray(row)?row.length:0),0);
+  const hitCellMap=buildHitCellMap(debugSection.hits||[]);
+  let html='<div class="raw-meta"><span class="raw-sheet">来源表：'+escapeHtml(debugSection.sheet_name||'未命名 Sheet')+'</span><span>命中单元格：'+(debugSection.hits||[]).length+'</span></div>';
+  html+='<div class="tw"><table class="raw-grid"><tbody>';
+  rows.forEach((row,rowIdx)=>{
+    const cells=Array.isArray(row)?row:[row];
+    html+='<tr>';
+    for(let colIdx=0;colIdx<maxCols;colIdx++){
+      const cellValue=colIdx<cells.length?cells[colIdx]:'';
+      const hits=hitCellMap.get(rowIdx+':'+colIdx)||[];
+      const cellClasses=[];
+      if(hits.length)cellClasses.push('hit-cell');
+      html+='<td class="'+cellClasses.join(' ')+'">';
+      if(cellValue===null||cellValue===undefined||cellValue===''){
+        html+='<div class="raw-value empty">&nbsp;</div>';
+      }else{
+        html+='<div class="raw-value">'+escapeHtml(cellValue)+'</div>';
+      }
+      if(hits.length){
+        html+='<div class="hit-badges">';
+        hits.forEach(hit=>{
+          const badgeCls=hit.confirmed_by==='llm_confirmed'?'hit-badge confirmed':'hit-badge';
+          const titleParts=[FIELD_LABELS[hit.field_name]||hit.field_name];
+          if(hit.confidence)titleParts.push('confidence='+hit.confidence);
+          if(hit.confirmed_by)titleParts.push('confirmed_by='+hit.confirmed_by);
+          const source=(hit.source||'rule').toLowerCase();
+          const sourceClass=(source==='rule'&&hit.confirmed_by==='llm_confirmed')?'rule-llm':source;
+          const sourceLabel=source==='llm'?'LLM':(hit.confirmed_by==='llm_confirmed'?'RULE+LLM':'RULE');
+          html+='<span class="'+badgeCls+'" title="'+escapeHtml(titleParts.join(' | '))+'">'+escapeHtml(hit.field_name)+'</span>';
+          html+='<span class="source-badge '+escapeHtml(sourceClass)+'">'+sourceLabel+'</span>';
+        });
+        html+='</div>';
+      }
+      html+='</td>';
+    }
+    html+='</tr>';
+  });
+  html+='</tbody></table></div>';
+  const unlocatedFields=Array.isArray(debugSection.unlocated_fields)?debugSection.unlocated_fields:[];
+  if(unlocatedFields.length){
+    html+='<div class="unlocated-wrap"><div class="unlocated-title">未定位字段</div><div class="unlocated-list">';
+    unlocatedFields.forEach(item=>{
+      const fieldName=item.field_name||'';
+      const source=(item.source||'llm').toLowerCase();
+      const sourceLabel=source==='llm'?'LLM':'RULE';
+      const formatted=fmtNum(item.value);
+      html+='<div class="unlocated-item">';
+      html+='<span class="hit-badge">'+escapeHtml(fieldName)+'</span>';
+      html+='<span class="source-badge '+escapeHtml(source)+'">'+sourceLabel+'</span>';
+      html+='<span class="unlocated-cn">'+escapeHtml(FIELD_LABELS[fieldName]||fieldName)+'</span>';
+      html+='<span class="unlocated-val">'+escapeHtml(formatted.text)+'</span>';
+      html+='</div>';
+    });
+    html+='</div></div>';
+  }
+  return html;
+}
+
+function openRawViewModal(title,subtitle,contentHtml){
+  rawViewModalTitle.textContent=title||'原表命中视图';
+  rawViewModalSubtitle.textContent=subtitle||'';
+  rawViewModalBody.innerHTML=contentHtml||'<div class="raw-empty">当前报表没有可展示的原表命中数据。</div>';
+  rawViewModal.classList.add('show');
+  rawViewModal.setAttribute('aria-hidden','false');
+  document.body.style.overflow='hidden';
+}
+
+function closeRawViewModal(){
+  rawViewModal.classList.remove('show');
+  rawViewModal.setAttribute('aria-hidden','true');
+  rawViewModalBody.innerHTML='';
+  document.body.style.overflow='';
+}
+
+document.getElementById('rawViewModalClose').addEventListener('click',closeRawViewModal);
+document.getElementById('rawViewModalMinimize').addEventListener('click',closeRawViewModal);
+rawViewModal.addEventListener('click',e=>{if(e.target===rawViewModal)closeRawViewModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&rawViewModal.classList.contains('show'))closeRawViewModal()});
+
+function buildStatementView(obj,debugSection,showRawView,statementTitle){
+  const fieldView='<div class="statement-view field-view"'+(showRawView?' style="display:none"':'')+'><div class="tw">'+buildFieldTable(obj)+'</div></div>';
+  const rawView='<div class="statement-view raw-view"'+(showRawView?'':' style="display:none"')+' data-statement-title="'+escapeHtml(statementTitle||'原表命中视图')+'" data-sheet-name="'+escapeHtml((debugSection&&debugSection.sheet_name)||'未命名 Sheet')+'"><div class="raw-view-head"><button class="raw-view-expand" type="button">展开</button></div><div class="raw-view-body">'+buildRawSheetTable(debugSection)+'</div></div>';
+  const switches='<div class="statement-switches"><button class="view-tab'+(showRawView?'':' active')+'" data-view="fields">字段视图</button><button class="view-tab'+(showRawView?' active':'')+'" data-view="raw">原表命中视图</button><span class="view-note">命中单元格内显示英文字段标识</span></div>';
+  return switches+fieldView+rawView;
+}
+
+function buildFieldTable(obj){
+  let h='<table class="ft"><thead><tr><th>中文名称</th><th>字段名</th><th>值</th></tr></thead><tbody>';
+  for(const[field,val] of Object.entries(obj)){
+    if(val!==null&&typeof val==='object'&&!Array.isArray(val)){
+      const groupLabel=FIELD_LABELS[field]||field;
+      h+='<tr style="background:#f0f0ff"><td class="cn" colspan="3" style="font-weight:600;color:#4f46e5">'+groupLabel+'</td></tr>';
+      for(const[subField,subVal] of Object.entries(val)){
+        const subLabel=FIELD_LABELS[subField]||subField;
+        const f=fmtNum(subVal);
+        h+='<tr><td class="cn">'+subLabel+'</td><td class="en">'+subField+'</td><td class="val '+f.cls+'">'+f.text+'</td></tr>';
+      }
+    } else {
+      const label=FIELD_LABELS[field]||field;
+      const f=fmtNum(val);
+      h+='<tr><td class="cn">'+label+'</td><td class="en">'+field+'</td><td class="val '+f.cls+'">'+f.text+'</td></tr>';
+    }
+  }
+  h+='</tbody></table>';
+  return h;
+}
+
+// 进度步骤映射：后端 step 关键词 → {stepKey, percent}
+const STEP_MAP=[
+  {keys:['启动中'],step:'upload',pct:5},
+  {keys:['OCR 识别','ocr'],step:'ocr',pct:20},
+  {keys:['元数据提取','metadata'],step:'metadata',pct:40},
+  {keys:['格式转换','convert'],step:'convert',pct:55},
+  {keys:['智能字段映射','map_fields'],step:'map',pct:75},
+  {keys:['输出结果'],step:'output',pct:90},
+];
+
+function matchStep(text){
+  const t=(text||'').toLowerCase();
+  for(let i=STEP_MAP.length-1;i>=0;i--){
+    if(STEP_MAP[i].keys.some(k=>t.toLowerCase().includes(k.toLowerCase())))return STEP_MAP[i];
+  }
+  return null;
+}
+
+submitBtn.addEventListener('click',async()=>{
+  if(!selectedFiles)return;submitBtn.disabled=true;loading.classList.add('show');errorDiv.classList.remove('show');resultDiv.classList.remove('show');resultDiv.innerHTML='';allResultData=[];
+  const fd=new FormData();for(const f of selectedFiles)fd.append('files',f);
+  const progressText=document.getElementById('progressText');
+  const progressBar=document.getElementById('progressBar');
+  const progressPct=document.getElementById('progressPct');
+  const progressDetail=document.getElementById('progressDetail');
+  const progressSteps=document.getElementById('progressSteps');
+  const totalElapsedEl=document.getElementById('totalElapsed');
+
+  const stepTimestamps={};
+  let currentStepKey=null;
+  let taskStartTime=Date.now();
+  let timerInterval=null;
+
+  function fmtElapsed(ms){const s=Math.floor(ms/1000);if(s<60)return s+'s';const m=Math.floor(s/60);return m+'m'+String(s%60).padStart(2,'0')+'s';}
+  function startTimer(){taskStartTime=Date.now();timerInterval=setInterval(()=>{totalElapsedEl.textContent=fmtElapsed(Date.now()-taskStartTime);if(currentStepKey&&stepTimestamps[currentStepKey]){const el=progressSteps.querySelector('[data-key="'+currentStepKey+'"] .elapsed');if(el)el.textContent=fmtElapsed(Date.now()-stepTimestamps[currentStepKey]);}},500);}
+  function stopTimer(){if(timerInterval){clearInterval(timerInterval);timerInterval=null;}}
+
+  function updateProgress(pct,stepKey,msg){
+    progressBar.style.width=pct+'%';progressPct.textContent=pct+'%';
+    if(msg)progressText.textContent=msg;
+    if(stepKey!==currentStepKey){
+      const now=Date.now();
+      if(currentStepKey&&stepTimestamps[currentStepKey]){const prevEl=progressSteps.querySelector('[data-key="'+currentStepKey+'"] .elapsed');if(prevEl)prevEl.textContent=fmtElapsed(now-stepTimestamps[currentStepKey]);}
+      if(!stepTimestamps[stepKey])stepTimestamps[stepKey]=now;
+      currentStepKey=stepKey;
+    }
+    const allSteps=progressSteps.querySelectorAll('.progress-step');
+    let found=false;
+    allSteps.forEach(el=>{const k=el.dataset.key;if(k===stepKey){found=true;el.className='progress-step active';}else if(!found){el.className='progress-step done';}else{el.className='progress-step';}});
+  }
+
+  startTimer();
+  updateProgress(5,'upload','上传文件中...');
+
+  try{
+    const startRes=await fetch('/financial-statements/ocr/async',{method:'POST',body:fd});
+    const startJson=await startRes.json();
+    if(startJson.code!==200)throw new Error(startJson.msg||'启动失败');
+    const taskId=startJson.data.task_id;
+    updateProgress(8,'upload','任务已创建，开始处理...');
+
+    let done=false;
+    while(!done){
+      await new Promise(r=>setTimeout(r,2000));
+      const pRes=await fetch('/financial-statements/progress/'+taskId);
+      const pJson=await pRes.json();
+      if(pJson.code===200){
+        const p=pJson.data;
+        if(p.status==='done'){updateProgress(100,'output','处理完成');done=true;}
+        else if(p.status==='error'){throw new Error(p.detail||p.step||'任务执行失败');}
+        else{
+          const combined=(p.step||'')+' '+(p.detail||'');
+          const matched=matchStep(combined);
+          if(matched){updateProgress(matched.pct,matched.step,p.detail||p.step||'处理中...');}
+          if(p.detail)progressDetail.textContent=p.detail;
+        }
+      }
+    }
+
+    await new Promise(r=>setTimeout(r,400));
+    const arr=await fetchResultsWithDebug(taskId);
+    arr.forEach(d=>renderResult(d));
+  }catch(e){errorDiv.textContent='Error: '+e.message;errorDiv.classList.add('show')}
+  finally{
+    stopTimer();loading.classList.remove('show');submitBtn.disabled=false;
+    progressBar.style.width='0%';progressPct.textContent='0%';progressText.textContent='准备中...';progressDetail.textContent='';totalElapsedEl.textContent='0s';
+    progressSteps.querySelectorAll('.progress-step').forEach(el=>{el.className='progress-step';el.querySelector('.elapsed').textContent='';});
+    Object.keys(stepTimestamps).forEach(k=>delete stepTimestamps[k]);currentStepKey=null;
+  }
+});
+
+let cardCounter=0;
+function renderResult(data){
+  allResultData.push(data);resultDiv.classList.add('show');cardCounter++;
+  const uid=cardCounter;
+  const company=data.company_name||'未知企业';
+  const period=(data.year?data.year+'年':'')+(data.month?data.month+'月':'');
+  const al=data.asset_liability||{};const pl=data.profit_loss||{};const cf=data.cash_flow||{};const ci=data.capability_indicators||{};
+  const renderDebug=data.render_debug||{};
+
+  let html='<div class="card"><div class="card-header"><h3>'+company+'</h3><div class="meta">'+period+'</div></div>';
+  html+='<div class="tabs">';
+  ['bs','pl','cf','ci'].forEach((id,i)=>{const labels=['资产负债表','利润表','现金流量表','四大能力指标'];html+='<button class="tab'+(i===0?' active':'')+'" data-tab="'+id+'">'+labels[i]+'</button>';});
+  html+='</div>';
+  html+='<label class="hide-toggle"><input type="checkbox" class="hideZeroChk" checked> 隐藏零值行</label>';
+  html+='<div class="tab-content" data-id="bs">'+buildStatementView(al,renderDebug.asset_liability,false,'资产负债表')+'</div>';
+  html+='<div class="tab-content" data-id="pl" style="display:none">'+buildStatementView(pl,renderDebug.profit_loss,false,'利润表')+'</div>';
+  html+='<div class="tab-content" data-id="cf" style="display:none">'+buildStatementView(cf,renderDebug.cash_flow,false,'现金流量表')+'</div>';
+  html+='<div class="tab-content" data-id="ci" style="display:none"><div class="tw">'+buildFieldTable(ci)+'</div></div>';
+  html+='<details style="margin-top:24px"><summary style="cursor:pointer;font-size:14px;color:#667085">查看原始 JSON</summary><pre style="margin-top:8px;padding:16px;background:#1e1e2e;color:#cdd6f4;border-radius:8px;overflow-x:auto;font-size:12px;max-height:400px;overflow-y:auto">'+JSON.stringify(data,null,2)+'</pre></details>';
+
+  // 财报综合分析按钮
+  html+='<div style="margin-top:16px;border-top:1px solid #e5e7eb;padding-top:12px">';
+  html+='<button class="fullAnalysisBtn" style="padding:6px 16px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-size:13px;cursor:pointer" data-uid="'+uid+'">📊 财报综合分析</button>';
+  html+='</div>';
+  html+='<div id="fullAnalysisLoading'+uid+'" style="display:none;margin-top:12px"><div style="display:flex;align-items:center;gap:8px"><div class="spinner" style="width:16px;height:16px;border-width:2px"></div><span style="font-size:13px;color:#667085">AI 正在进行财报综合分析...</span></div></div>';
+  html+='<div id="fullAnalysisResult'+uid+'" style="display:none;margin-top:16px"></div>';
+  html+='</div>';
+
+  resultDiv.insertAdjacentHTML('beforeend',html);
+  const card=resultDiv.lastElementChild;
+
+  // Tab switching
+  card.querySelectorAll('.tab').forEach(btn=>{btn.addEventListener('click',()=>{card.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));btn.classList.add('active');card.querySelectorAll('.tab-content').forEach(c=>c.style.display='none');card.querySelector('.tab-content[data-id="'+btn.dataset.tab+'"]').style.display='';});});
+
+  // Hide zero toggle
+  const chk=card.querySelector('.hideZeroChk');
+  if(chk){const apply=()=>{card.querySelectorAll('.field-view .ft tbody tr,.tab-content[data-id="ci"] .ft tbody tr').forEach(tr=>{const v=tr.querySelector('.val');if(v&&v.classList.contains('zero'))tr.style.display=chk.checked?'none':'';});};chk.addEventListener('change',apply);apply();}
+
+  card.querySelectorAll('.view-tab').forEach(btn=>{btn.addEventListener('click',()=>{const tabContent=btn.closest('.tab-content');if(!tabContent)return;const wantRaw=btn.dataset.view==='raw';tabContent.querySelectorAll('.view-tab').forEach(tab=>tab.classList.toggle('active',tab===btn));const fieldView=tabContent.querySelector('.field-view');const rawView=tabContent.querySelector('.raw-view');if(fieldView)fieldView.style.display=wantRaw?'none':'';if(rawView)rawView.style.display=wantRaw?'':'none';});});
+
+  card.querySelectorAll('.raw-view-expand').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const rawView=btn.closest('.raw-view');
+      if(!rawView)return;
+      const title=rawView.dataset.statementTitle||'原表命中视图';
+      const subtitle='来源表：'+(rawView.dataset.sheetName||'未命名 Sheet');
+      const content=rawView.querySelector('.raw-view-body');
+      openRawViewModal(title,subtitle,content?content.innerHTML:'');
+    });
+  });
+
+  // 财报综合分析
+  const analysisBtn=card.querySelector('.fullAnalysisBtn');
+  if(analysisBtn){
+    analysisBtn.addEventListener('click',async()=>{
+      analysisBtn.disabled=true;
+      const loadEl=card.querySelector('#fullAnalysisLoading'+uid);
+      const resEl=card.querySelector('#fullAnalysisResult'+uid);
+      loadEl.style.display='';resEl.style.display='none';resEl.innerHTML='';
+      try{
+        const payload=[{company_name:data.company_name||'',year:data.year||0,month:data.month||0,profit_loss:data.profit_loss||{},asset_liability:data.asset_liability||{},cash_flow:data.cash_flow||{},capability_indicators:data.capability_indicators||{}}];
+        const res=await fetch('/financial-statements/analysis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+        const j=await res.json();
+        if(j.code!==200)throw new Error(j.msg||'分析失败');
+        const arr=Array.isArray(j.data)?j.data:[j.data];
+        let rhtml='';
+        arr.forEach(item=>{
+          [{key:'profit_capability',label:'盈利能力'},{key:'repayment_capability',label:'偿债能力'},{key:'operating_capability',label:'营运能力'},{key:'development_capability',label:'发展能力'}].forEach(dim=>{
+            const cap=item[dim.key];if(!cap)return;
+            const level=cap[0],text=cap[1];
+            const styles={risk:{color:'#7c3aed',bg:'#f5f3ff',border:'#ddd6fe',icon:'🔴',tag:'经营风险提示'},attention:{color:'#f59e0b',bg:'#fffbeb',border:'#fde68a',icon:'🟡',tag:'经营关注提示'},normal:{color:'#16a34a',bg:'#f0fdf4',border:'#bbf7d0',icon:'🟢',tag:'经营状况良好'}};
+            const st=styles[level]||styles.attention;
+            rhtml+='<div style="margin-bottom:12px;padding:14px 16px;background:'+st.bg+';border:1px solid '+st.border+';border-radius:8px"><div style="font-size:14px;font-weight:600;color:'+st.color+';margin-bottom:6px">'+st.icon+' '+dim.label+' — '+st.tag+'</div><div style="font-size:13px;color:#374151;line-height:1.6">'+text+'</div></div>';
+          });
+        });
+        resEl.innerHTML=rhtml;resEl.style.display='';
+      }catch(e){resEl.innerHTML='<div style="padding:12px 16px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;color:#991b1b;font-size:14px">分析失败: '+e.message+'</div>';resEl.style.display='';}
+      finally{loadEl.style.display='none';analysisBtn.disabled=false;}
+    });
+  }
+}
+</script>
+</body>
+</html>

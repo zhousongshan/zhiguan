@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>投资项目评分评级</title>
+  <link rel="stylesheet" href="/static/financial-pages-common.css">
+  <style>
+    .card h3{font-size:16px;margin-bottom:16px;color:#1a1a1a}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .form-group{display:flex;flex-direction:column;gap:4px}
+    .form-group.full{grid-column:1/-1}
+    .form-group label{font-size:13px;font-weight:500;color:#374151}
+    .form-group label .hint{font-weight:400;color:#9ca3af;margin-left:4px}
+    .form-group input,.form-group select{padding:8px 12px;border:1px solid #d0d5dd;border-radius:6px;font-size:14px;outline:none;transition:border .2s}
+    .form-group input:focus,.form-group select:focus{border-color:#4f46e5}
+    .form-group input[type="checkbox"]{width:auto;margin-top:4px}
+    .checkbox-row{display:flex;align-items:center;gap:8px;margin-top:4px}
+    .checkbox-row input{width:16px;height:16px}
+    .upload-area{padding:32px}
+    .upload-area .icon{font-size:36px;margin-bottom:4px}
+    .file-info{margin-top:12px;padding:10px 14px}
+    .btn{width:100%}
+    .ft tbody td.en{min-width:140px}
+    .ft tbody td.val{min-width:100px}
+    .summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .summary-item{padding:14px 16px;background:#f9fafb;border-radius:8px;border:1px solid #e5e7eb}
+    .summary-item .label{font-size:12px;color:#667085;margin-bottom:4px}
+    .summary-item .value{font-size:20px;font-weight:600;color:#1a1a1a}
+    .summary-item.highlight{background:#f0f0ff;border-color:#c7d2fe}
+    .summary-item.highlight .value{color:#4f46e5}
+    .summary-item.rating{background:#fef3c7;border-color:#fde68a}
+    .summary-item.rating .value{color:#d97706;font-size:24px}
+    .stage-label{display:inline-block;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:500;margin-bottom:8px}
+    .stage-label.active{background:#dcfce7;color:#166534}
+    .stage-label.inactive{background:#f3f4f6;color:#9ca3af}
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>投资项目评分评级</h1>
+
+  <!-- 基本信息 -->
+  <div class="card">
+    <h3>基本信息</h3>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>企业名称</label>
+        <input type="text" id="companyName" placeholder="请输入企业名称">
+      </div>
+      <div class="form-group">
+        <label>持股类型</label>
+        <select id="shareholdingType">
+          <option value="子企业">子企业</option>
+          <option value="参股企业">参股企业</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>经营阶段</label>
+        <select id="businessStage">
+          <option value="初创期">初创期</option>
+          <option value="发展期">发展期</option>
+          <option value="成熟期">成熟期</option>
+          <option value="经营末期">经营末期</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>&nbsp;</label>
+        <div class="checkbox-row">
+          <input type="checkbox" id="hasCashflow"> <label for="hasCashflow">有现金流量表</label>
+        </div>
+        <div class="checkbox-row" style="margin-top:6px">
+          <input type="checkbox" id="isSpecialFlag"> <label for="isSpecialFlag">两非两资标识</label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 文件上传 -->
+  <div class="card">
+    <h3>上传财务报表</h3>
+    <div class="upload-area" id="dropZone">
+      <div class="icon">📁</div>
+      <p>点击或拖拽上传 Excel 文件（.xlsx / .xls）</p>
+      <input type="file" id="fileInput" accept=".xlsx,.xls" multiple hidden>
+    </div>
+    <div class="file-info" id="fileInfo">📄 <span id="fileName"></span></div>
+  </div>
+
+  <!-- 预算指标 -->
+  <div class="card">
+    <h3>预算指标</h3>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>预算收入目标 <span class="hint">(默认0)</span></label>
+        <input type="text" id="budgetRevenue" value="0">
+      </div>
+      <div class="form-group">
+        <label>预算净利润目标 <span class="hint">(默认0)</span></label>
+        <input type="text" id="budgetNetProfit" value="0">
+      </div>
+    </div>
+  </div>
+
+  <!-- 资管项目评分 -->
+  <div class="card">
+    <h3>资管项目评分</h3>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>资管项目评分 <span class="hint">(默认0)</span></label>
+        <input type="text" id="assetManagementScore" value="0" placeholder="请输入资管项目评分">
+      </div>
+    </div>
+  </div>
+
+  <!-- 附加分 -->
+  <div class="card">
+    <h3>附加分指标 <span style="font-size:13px;font-weight:400;color:#9ca3af">（默认均为0）</span></h3>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>业务协同</label>
+        <input type="text" id="addBusiness" value="0">
+      </div>
+      <div class="form-group">
+        <label>股债联动</label>
+        <input type="text" id="addEquityDebt" value="0">
+      </div>
+      <div class="form-group">
+        <label>研发创新</label>
+        <input type="text" id="addRd" value="0">
+      </div>
+      <div class="form-group">
+        <label>投资价值</label>
+        <input type="text" id="addInvestmentValue" value="0">
+      </div>
+      <div class="form-group">
+        <label>经营稳定性</label>
+        <input type="text" id="addStability" value="0">
+      </div>
+      <div class="form-group">
+        <label>集团贡献</label>
+        <input type="text" id="addGroupContribution" value="0">
+      </div>
+      <div class="form-group">
+        <label>风险处置</label>
+        <input type="text" id="addRiskDisposal" value="0">
+      </div>
+      <div class="form-group">
+        <label>政策纠偏</label>
+        <input type="text" id="addPolicyCorrection" value="0">
+      </div>
+    </div>
+  </div>
+
+  <button class="btn" id="submitBtn" disabled>开始评分</button>
+
+  <div class="loading" id="loading">
+    <div style="display:flex;align-items:center;gap:10px;justify-content:center;padding:24px">
+      <div class="spinner"></div>
+      <span style="font-size:14px;color:#667085">正在处理评分评级，请稍候...</span>
+    </div>
+  </div>
+  <div class="error" id="error"></div>
+  <div class="result" id="result"></div>
+</div>
+
+<script>
+const dropZone=document.getElementById('dropZone'),fileInput=document.getElementById('fileInput'),fileInfo=document.getElementById('fileInfo'),fileName=document.getElementById('fileName'),submitBtn=document.getElementById('submitBtn'),loading=document.getElementById('loading'),errorDiv=document.getElementById('error'),resultDiv=document.getElementById('result');
+let selectedFiles=null;
+
+dropZone.addEventListener('click',()=>fileInput.click());
+dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('dragover')});
+dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('dragover');handleFiles(e.dataTransfer.files)});
+fileInput.addEventListener('change',()=>handleFiles(fileInput.files));
+
+function handleFiles(f){
+  if(!f.length)return;
+  selectedFiles=f;
+  fileName.textContent=Array.from(f).map(x=>x.name).join(', ');
+  fileInfo.classList.add('show');
+  submitBtn.disabled=false;
+}
+
+// 指标中文名映射
+const INDICATOR_NAMES={
+  // basic
+  roe_rate:'净资产收益率(ROE)',gross_profit_margin:'毛利率',net_profit_margin:'净利率',
+  cost_profit_margin:'成本费用利润率',period_expense_ratio:'期间费用率',
+  rd_expense_ratio:'研发费用率',asset_liability_ratio:'资产负债率',
+  // stage - startup
+  revenue_growth_rate:'营收增长率',net_profit_growth_rate:'净利润增长率',
+  rd_revenue_ratio:'研发投入占营收比',cash_burn_months:'现金消耗月数',
+  // stage - growth
+  revenue_scale:'营收规模',market_share_growth:'市场份额增长',
+  gross_margin_trend:'毛利率趋势',customer_growth_rate:'客户增长率',
+  // stage - mature
+  operating_cashflow_ratio:'经营现金流比率',dividend_payout_ratio:'分红比率',
+  cost_control_ratio:'成本控制率',market_position_score:'市场地位评分',
+  // stage - end_stage
+  asset_disposal_ratio:'资产处置比率',debt_coverage_ratio:'债务覆盖率',
+  employee_reduction_ratio:'人员缩减比率',liability_resolution_rate:'负债化解率',
+  // cashflow - with
+  operating_cashflow_net:'经营活动现金流净额',cashflow_to_revenue:'现金流营收比',
+  cashflow_adequacy:'现金流充足率',free_cashflow:'自由现金流',
+  // cashflow - without
+  accounts_receivable_turnover:'应收账款周转率',inventory_turnover:'存货周转率',
+  working_capital_ratio:'营运资金比率',quick_ratio:'速动比率',
+  // budget
+  budget_revenue_completion:'预算收入完成率',budget_net_profit_completion:'预算净利润完成率',
+  // additional
+  additional_business:'业务协同',additional_equity_debt:'股债联动',
+  additional_rd:'研发创新',additional_investment_value:'投资价值',
+  additional_stability:'经营稳定性',additional_group_contribution:'集团贡献',
+  additional_risk_disposal:'风险处置',additional_policy_correction:'政策纠偏'
+};
+
+function fmtNum(v){
+  if(v==null||v===''||v===undefined)return{text:'-',cls:'zero'};
+  const n=typeof v==='string'?parseFloat(v):v;
+  if(isNaN(n))return{text:String(v),cls:''};
+  if(n===0)return{text:'0',cls:'zero'};
+  return{text:String(v),cls:n<0?'neg':''};
+}
+
+function formatIndicatorCell(ind){
+  const raw=(ind.value_display!=null&&ind.value_display!=='')?ind.value_display:ind.value;
+  if(raw===null||raw===undefined||raw==='')return fmtNum(null);
+  const s=String(raw);
+  if(s==='不适用'||s==='/'||/%|倍/.test(s))return{text:s,cls:''};
+  return fmtNum(raw);
+}
+
+function buildIndicatorTable(indicators){
+  let h='<table class="ft"><thead><tr><th>指标名称</th><th>字段</th><th>指标值</th><th>评分</th></tr></thead><tbody>';
+  for(const ind of indicators){
+    const fv=formatIndicatorCell(ind);
+    const fs=fmtNum(ind.score);
+    h+='<tr><td class="cn">'+(ind.name||INDICATOR_NAMES[ind.key]||ind.key)+'</td><td class="en">'+ind.key+'</td><td class="val '+fv.cls+'">'+fv.text+'</td><td class="val '+fs.cls+'">'+fs.text+'</td></tr>';
+  }
+  h+='</tbody></table>';
+  return h;
+}
+
+function _sumScores(indicators){
+  if(!Array.isArray(indicators))return 0;
+  return indicators.reduce((sum,ind)=>{
+    const score=ind&&ind.score!=null?Number(ind.score):0;
+    return sum+(isNaN(score)?0:score);
+  },0);
+}
+
+function _toDisplay(v){
+  return (v===null||v===undefined||v==='')?'-':v;
+}
+
+function _buildAdditionalIndicatorsFromScores(additionalScores){
+  if(!additionalScores||typeof additionalScores!=='object')return [];
+  const nameMap={
+    business:'业务协同',
+    equity_debt:'股债联动',
+    rd:'研发创新',
+    investment_value:'投资价值',
+    stability:'经营稳定性',
+    group_contribution:'集团贡献',
+    risk_disposal:'风险处置',
+    policy_correction:'政策纠偏',
+    total:'附加分合计',
+    gamma:'附加分（封顶后）',
+  };
+  const orderedKeys=['business','equity_debt','rd','investment_value','stability','group_contribution','risk_disposal','policy_correction','total','gamma'];
+  const rows=[];
+  for(const key of orderedKeys){
+    if(!(key in additionalScores))continue;
+    rows.push({
+      name:nameMap[key]||key,
+      key,
+      value:additionalScores[key],
+      score:additionalScores[key],
+    });
+  }
+  return rows;
+}
+
+function normalizeScoringData(raw){
+  if(raw&&raw.summary){
+    return raw; // 兼容旧结构
+  }
+  if(!raw||!raw.score_details){
+    return {
+      summary:{},
+      basic_indicators:[],
+      stage_indicators:{current_stage:'',startup:[],growth:[],mature:[],end_stage:[]},
+      cashflow_indicators:{current_type:'with_cashflow',with_cashflow:[],without_cashflow:[]},
+      budget_indicators:[],
+      additional_indicators:[],
+    };
+  }
+
+  const details=raw.score_details||{};
+  const basic=details.basic_indicators||[];
+  const stage=details.stage_indicators||[];
+  const cashflow=details.cashflow_indicators||[];
+  const budget=details.budget_indicators||[];
+  const additionalScores=details.additional_scores||{};
+
+  const currentStage=raw.business_stage||'';
+  const stageGroup={
+    current_stage:currentStage,
+    startup:[],
+    growth:[],
+    mature:[],
+    end_stage:[],
+  };
+  for(const ind of stage){
+    const k=(ind&&ind.key)?String(ind.key):'';
+    if(k.startsWith('startup_'))stageGroup.startup.push(ind);
+    else if(k.startsWith('growth_'))stageGroup.growth.push(ind);
+    else if(k.startsWith('mature_'))stageGroup.mature.push(ind);
+    else if(k.startsWith('end_'))stageGroup.end_stage.push(ind);
+    else stageGroup.startup.push(ind);
+  }
+
+  const currentType=raw.has_cashflow==='无现金流'?'without_cashflow':'with_cashflow';
+  const cashflowGroup={
+    current_type:currentType,
+    with_cashflow:[],
+    without_cashflow:[],
+  };
+  cashflowGroup[currentType]=cashflow;
+
+  return {
+    summary:{
+      basic_score:_sumScores(basic),
+      stage_score:_sumScores(stage),
+      cashflow_score:_sumScores(cashflow),
+      budget_score:_sumScores(budget),
+      total_score_without_additional:raw.base_total_score,
+      additional_score:(additionalScores&&additionalScores.gamma!=null)?additionalScores.gamma:raw.gamma,
+      total_score_with_additional:raw.full_total_score,
+      company_rating:raw.company_self_rating,
+      company_rating_adjusted:raw.company_self_rating_after_flag,
+      asset_mgmt_score:raw.project_score,
+      project_rating:raw.project_rating,
+    },
+    basic_indicators:basic,
+    stage_indicators:stageGroup,
+    cashflow_indicators:cashflowGroup,
+    budget_indicators:budget,
+    additional_indicators:_buildAdditionalIndicatorsFromScores(additionalScores),
+  };
+}
+
+function renderSummary(summary){
+  const items=[
+    {label:'基础评价指标评分',key:'basic_score'},
+    {label:'经营阶段指标评分',key:'stage_score'},
+    {label:'现金流指标评分',key:'cashflow_score'},
+    {label:'预算指标评分',key:'budget_score'},
+    {label:'项目总分（不含附加分）',key:'total_score_without_additional',cls:'highlight'},
+    {label:'附加分指标评分',key:'additional_score'},
+    {label:'项目总分（含附加分）',key:'total_score_with_additional',cls:'highlight'},
+    {label:'公司自评级',key:'company_rating',cls:'rating'},
+    {label:'公司自评级（调整后）',key:'company_rating_adjusted',cls:'rating'},
+    {label:'资管项目评分',key:'asset_mgmt_score'},
+    {label:'项目评级',key:'project_rating',cls:'rating'},
+  ];
+  let h='<div class="summary-grid">';
+  for(const it of items){
+    h+='<div class="summary-item '+(it.cls||'')+'">';
+    h+='<div class="label">'+it.label+'</div>';
+    h+='<div class="value">'+_toDisplay(summary[it.key])+'</div>';
+    h+='</div>';
+  }
+  h+='</div>';
+  return h;
+}
+
+function renderStageIndicators(stageData){
+  const stages=[
+    {key:'startup',label:'初创期'},
+    {key:'growth',label:'发展期'},
+    {key:'mature',label:'成熟期'},
+    {key:'end_stage',label:'经营末期'}
+  ];
+  let h='';
+  for(const s of stages){
+    const isActive=stageData.current_stage===s.label;
+    h+='<div style="margin-bottom:12px">';
+    h+='<span class="stage-label '+(isActive?'active':'inactive')+'">'+(isActive?'● ':'○ ')+s.label+'</span>';
+    h+='<div class="tw">'+buildIndicatorTable(stageData[s.key]||[])+'</div>';
+    h+='</div>';
+  }
+  return h;
+}
+
+function renderCashflowIndicators(cfData){
+  const groups=[
+    {key:'with_cashflow',label:'有现金流量表'},
+    {key:'without_cashflow',label:'无现金流量表'}
+  ];
+  let h='';
+  for(const g of groups){
+    const isActive=cfData.current_type===g.key;
+    h+='<div style="margin-bottom:12px">';
+    h+='<span class="stage-label '+(isActive?'active':'inactive')+'">'+(isActive?'● ':'○ ')+g.label+'</span>';
+    h+='<div class="tw">'+buildIndicatorTable(cfData[g.key]||[])+'</div>';
+    h+='</div>';
+  }
+  return h;
+}
+
+function renderResult(data){
+  const vm=normalizeScoringData(data);
+  resultDiv.classList.add('show');
+  let html='<div class="card"><h3>📊 评分汇总</h3>'+renderSummary(vm.summary||{})+'</div>';
+
+  // Tabs for detail sections
+  html+='<div class="card">';
+  html+='<div class="tabs">';
+  const tabDefs=[
+    {id:'basic',label:'基础评价指标'},
+    {id:'stage',label:'经营阶段指标'},
+    {id:'cashflow',label:'现金流指标'},
+    {id:'budget',label:'预算指标'},
+    {id:'additional',label:'附加分指标'}
+  ];
+  tabDefs.forEach((t,i)=>{
+    html+='<button class="tab'+(i===0?' active':'')+'" data-tab="'+t.id+'">'+t.label+'</button>';
+  });
+  html+='</div>';
+
+  html+='<div class="tab-content" data-id="basic"><div class="tw">'+buildIndicatorTable(vm.basic_indicators||[])+'</div></div>';
+  html+='<div class="tab-content" data-id="stage" style="display:none">'+renderStageIndicators(vm.stage_indicators||{})+'</div>';
+  html+='<div class="tab-content" data-id="cashflow" style="display:none">'+renderCashflowIndicators(vm.cashflow_indicators||{})+'</div>';
+  html+='<div class="tab-content" data-id="budget" style="display:none"><div class="tw">'+buildIndicatorTable(vm.budget_indicators||[])+'</div></div>';
+  html+='<div class="tab-content" data-id="additional" style="display:none"><div class="tw">'+buildIndicatorTable(vm.additional_indicators||[])+'</div></div>';
+
+  // Raw JSON
+  html+='<details style="margin-top:24px"><summary style="cursor:pointer;font-size:14px;color:#667085">查看原始 JSON</summary><pre style="margin-top:8px;padding:16px;background:#1e1e2e;color:#cdd6f4;border-radius:8px;overflow-x:auto;font-size:12px;max-height:400px;overflow-y:auto">'+JSON.stringify(data,null,2)+'</pre></details>';
+  html+='</div>';
+
+  resultDiv.innerHTML=html;
+
+  // Tab switching
+  const card=resultDiv.querySelector('.card:last-child');
+  card.querySelectorAll('.tab').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      card.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      card.querySelectorAll('.tab-content').forEach(c=>c.style.display='none');
+      card.querySelector('.tab-content[data-id="'+btn.dataset.tab+'"]').style.display='';
+    });
+  });
+}
+
+submitBtn.addEventListener('click',async()=>{
+  if(!selectedFiles)return;
+  submitBtn.disabled=true;
+  loading.classList.add('show');
+  errorDiv.classList.remove('show');
+  resultDiv.classList.remove('show');
+  resultDiv.innerHTML='';
+
+  const fd=new FormData();
+  fd.append('company_name',document.getElementById('companyName').value||'未知企业');
+  fd.append('shareholding_type',document.getElementById('shareholdingType').value);
+  fd.append('business_stage',document.getElementById('businessStage').value);
+  fd.append('has_cashflow',document.getElementById('hasCashflow').checked);
+  fd.append('is_special_flag',document.getElementById('isSpecialFlag').checked);
+  fd.append('budget_revenue_target',document.getElementById('budgetRevenue').value||'0');
+  fd.append('budget_net_profit_target',document.getElementById('budgetNetProfit').value||'0');
+  fd.append('additional_business',document.getElementById('addBusiness').value||'0');
+  fd.append('additional_equity_debt',document.getElementById('addEquityDebt').value||'0');
+  fd.append('additional_rd',document.getElementById('addRd').value||'0');
+  fd.append('additional_investment_value',document.getElementById('addInvestmentValue').value||'0');
+  fd.append('additional_stability',document.getElementById('addStability').value||'0');
+  fd.append('additional_group_contribution',document.getElementById('addGroupContribution').value||'0');
+  fd.append('additional_risk_disposal',document.getElementById('addRiskDisposal').value||'0');
+  fd.append('additional_policy_correction',document.getElementById('addPolicyCorrection').value||'0');
+  fd.append('asset_management_score',document.getElementById('assetManagementScore').value||'');
+  for(const f of selectedFiles)fd.append('files',f);
+
+  function isScoringApiSuccess(payload){
+    if(!payload||typeof payload!=='object')return false;
+    if(payload.success===false)return false;
+    if(payload.success===true)return true;
+    return payload.code===0||payload.code===200;
+  }
+
+  try{
+    const res=await fetch('https://asset-management.t.haikevr.com/api/financial-statements/scoring-rating',{method:'POST',body:fd});
+    const j=await res.json();
+    if(!isScoringApiSuccess(j)){
+      const errMsg=j.msg||j.errorCode||j.message||'评分失败';
+      throw new Error(errMsg);
+    }
+    if(j.data==null||typeof j.data!=='object'){
+      throw new Error('响应缺少 data 字段');
+    }
+    renderResult(j.data);
+  }catch(e){
+    errorDiv.textContent='错误: '+e.message;
+    errorDiv.classList.add('show');
+  }finally{
+    loading.classList.remove('show');
+    submitBtn.disabled=false;
+  }
+});
+</script>
+</body>
+</html>

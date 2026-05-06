@@ -1,0 +1,41 @@
+/**
+ * 倒置折叠表：请求中单独渲染一块区域，用 flex 居中加载图标与文案。
+ * 不依赖 ASpin 的绝对定位（否则在 scoped 或空子节点时容易贴在左上角）。
+ *
+ * 与 history.vue 中 .bm-history-scroll--statements 搭配：父链 flex:1 时，
+ * 本区域再 flex:1 以铺满顶栏 + 页内标题之下的剩余高度。
+ */
+.bm-inv-table-wrap {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  min-width: 0;
+}
+
+.bm-inv-loading-centered {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 240px;
+  box-sizing: border-box;
+
+  /**
+   * ASpin 嵌套模式下 tip 在 .ant-spin-text 里为 width:100% + 绝对定位。
+   * 父链若含 flex + min-width:0，有时会把可用宽度算成极窄，中文会逐字换行呈「竖排」。
+   * 保证嵌套层吃满横向宽度，并对 tip 禁止断行。
+   */
+  .ant-spin-nested-loading {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .ant-spin-text {
+    white-space: nowrap;
+  }
+}

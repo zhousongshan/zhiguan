@@ -1,0 +1,12 @@
+{
+  "dashboard": "Dashboard",
+  "about": "About",
+  "workbench": "Workbench",
+  "analysis": "Analysis",
+  "orderManagement": "Order Management",
+  "sysManagement": "System Management",
+  "receiveManagement": "Receive Management",
+  "accountManagement": "User Account Management",
+  "backAccountManagement": "Back Account Management",
+  "distributionManagement": "Distribution Management"
+}

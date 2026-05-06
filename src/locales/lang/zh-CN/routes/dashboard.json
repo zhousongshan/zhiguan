@@ -1,0 +1,12 @@
+{
+  "dashboard": "Dashboard",
+  "about": "关于",
+  "workbench": "工作台",
+  "analysis": "分析页",
+  "orderManagement": "订单管理",
+  "sysManagement": "系统管理",
+  "receiveManagement": "接单管理",
+  "accountManagement": "用户账号管理",
+  "backAccountManagement": "后台账号管理",
+  "distributionManagement": "工作人员分布图"
+}
